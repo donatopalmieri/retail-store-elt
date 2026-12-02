@@ -1,63 +1,50 @@
+# 🛍️ Retail Store Data Warehouse (ELT, dbt & Dagster)
 
-# 🛍️ Retail Store Data Warehouse (ELT & DuckDB)
-
-Un progetto di **Data Engineering end-to-end** che implementa una pipeline **ELT (Extract, Load, Transform)** leggera ma robusta, sviluppata in **Python** e basata su **DuckDB**. Il data model segue i principi della modellazione dimensionale di **Kimball** (Schema a Stella / Star Schema).
+Progetto di **Data Engineering end-to-end** che implementa una pipeline **ELT** basata su **Python**, **DuckDB**, **dbt** e **Dagster**, integrando **Data Contracts** e test di qualità dei dati. Il modello analitico segue un approccio dimensionale a stella (**Star Schema**) con layer separati.
 
 ---
 
 ## 🏗️ Architettura del Progetto
 
-Il progetto separa nettamente i dati grezzi da quelli elaborati seguendo i layer tipici del Modern Data Stack:
-1. **Raw Layer (`data/raw/`)**: Contiene i file di origine (es. CSV grezzi di clienti e vendite) senza alcuna manipolazione.
-2. **Staging Layer**: Specchio fedele dei dati grezzi caricati nel database analitico.
-3. **Data Warehouse Layer (`data/processed/warehouse.duckdb`)**: Contiene le tabelle dimensionali (`dim_clienti`, `dim_prodotti`) e la tabella dei fatti (`fact_vendite`), arricchite con regole di **Data Quality** e collegate tramite chiavi surrogate.
+1. **Raw Layer (`data/raw/`)**: File CSV sorgente (clienti, categorie, prodotti, ordini, dettaglio ordini, eventi web, resi) mantenuti intatti.
+2. **Ingestion Layer (`src/ingestion/load_csv_data.py`)**: Script Python (Pandas + DuckDB) che legge i CSV, normalizza i nomi colonna, verifica i requisiti minimi in ingresso e popola le tabelle `raw_*` su `data/processed/warehouse.duckdb`.
+3. **Transformation Layer (`retail_store_dbt/`)**: Progetto **dbt** strutturato in `staging`, `intermediate` e `marts` (`dim_clienti`, `dim_prodotti`, `fct_ordini`).
+4. **Orchestration Layer (`retail_store_dbt/definitions.py`)**: **Dagster** collega il `@multi_asset` di ingestion (`python_csv_ingestion` sulle 7 sorgenti `staging_raw`) ai modelli dbt (`@dbt_assets`), offrendo lineage completo, esecuzione unificata e visibilità sui check.
 
-# 📂 Struttura delle Cartelle
+---
+
+## 🛡️ Data Contracts & Data Quality
+
+La qualità e l'affidabilità dello schema sono presidiate su due livelli lungo la pipeline:
+
+### 1. Controlli in Ingestion (Python)
+* Verifica dell'esistenza e non-vuotezza dei file CSV in `data/raw/`.
+* Normalizzazione deterministica dei nomi colonna (`strip`, minuscolo, underscore).
+* Controllo delle colonne obbligatorie per ogni tabella prima della scrittura su DuckDB: in caso di file mancanti o anomalie di schema, lo script solleva un'eccezione bloccando la pipeline a monte prima dell'avvio di dbt.
+
+### 2. Model Contracts & Test in dbt (`marts`)
+* **Contratti applicati (`contract: enforced: true`)**: Sui modelli finali (`dim_clienti`, `dim_prodotti`, `fct_ordini`) ogni colonna dichiara esplicitamente nome e `data_type` (es. `INTEGER`, `VARCHAR`, `DOUBLE`, `DATE`, `TIMESTAMP`). Durante `dbt build`, dbt valida che l'output della query rispetti esattamente lo schema pattuito e impedisce modifiche accidentali che romperebbero i consumatori a valle.
+* **Test di integrità e dominio**: Regole `unique`, `not_null`, integrità referenziale (`relationships` tra fatti e dimensioni) e domini ammessi (`accepted_values`), esposti direttamente anche come **Asset Checks** nell'interfaccia di Dagster.
+
+---
+
+## 📂 Struttura delle Cartelle
 
 ```text
 retail_store/
 ├── data/
-│   ├── raw/                 # File sorgente grezzi (CSV)
-│   └── processed/           # Database DuckDB consolidato (warehouse.duckdb)
+│   ├── raw/                     # File CSV grezzi di origine
+│   └── processed/               # Database DuckDB locale (warehouse.duckdb)
 ├── src/
-│   ├── config.py            # Gestione centralizzata dei percorsi
-│   ├── ingestion/           # Script di caricamento (Raw -> Staging)
-│   ├── transformations/     # Script di pulizia e popolamento DWH
-│   └── analytics/           # Script di reportistica e metriche di business
-├── requirements.txt         # Dipendenze Python
+│   ├── config.py                # Percorsi e configurazioni centralizzate
+│   └── ingestion/
+│       └── load_csv_data.py     # Caricamento CSV -> tabelle raw_* in DuckDB
+├── retail_store_dbt/
+│   ├── models/
+│   │   ├── staging/             # Modelli stg_* e sources.yml
+│   │   ├── intermediate/        # Modelli int_* di aggregazione e logica
+│   │   └── marts/               # dim_clienti, dim_prodotti, fct_ordini e contratti
+│   ├── definitions.py           # Asset, multi-asset e risorse Dagster
+│   └── dbt_project.yml          # Configurazione del progetto dbt
+├── requirements.txt             # Dipendenze Python
 └── README.md
-
-# Guida all'Uso e Installazione
-
-1. Clonare il repository e configurare l'ambiente virtuale
-Bash
-# Clona il repository o apri la cartella del progetto
-cd retail_store
-
-# Crea e attiva l'ambiente virtuale (consigliato)
-python -m venv venv
-# Su Windows:
-venv\Scripts\activate
-# Su Mac/Linux:
-source venv/bin/activate
-2. Installare le dipendenze
-Bash
-pip install -r requirements.txt
-(Assicurati di avere almeno duckdb e pandas installati).
-
-3. Eseguire la Pipeline ELT
-Esegui gli script in sequenza dalla root del progetto:
-
-Step 1: Ingestion (Caricamento dei dati grezzi)
-
-Bash
-python -m src.ingestion.load_csv_clienti
-python -m src.ingestion.load_csv_vendite
-Step 2: Trasformazione e Data Quality (Popolamento DWH)
-
-Bash
-python -m src.transformations.staging_to_dwh
-Step 3: Reportistica e Verifica Finale
-
-Bash
-python -m src.analytics.report_vendite
