@@ -29,7 +29,7 @@ SELECT
     o.id_prodotto,
     
     -- Metriche temporali e descrittive
-    o.data_ordine,
+    CAST(o.data_ordine AS DATE) AS data_ordine,
     o.stato_ordine,
     
     -- Misure / Metriche quantitative

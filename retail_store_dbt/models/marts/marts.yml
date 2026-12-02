@@ -2,46 +2,142 @@ version: 2
 
 models:
   - name: dim_clienti
-    description: "Tabella dimensionale dei clienti e-commerce."
+    description: "Tabella dimensionale dei clienti e-commerce con metriche e segmentazione."
+    config:
+      contract:
+        enforced: true
     columns:
       - name: id_cliente
         description: "Chiave primaria della dimensione clienti."
+        data_type: bigint
+        constraints:
+          - type: not_null
+          - type: unique
         tests:
           - unique
           - not_null
+      - name: nome
+        description: "Nome del cliente."
+        data_type: varchar
+      - name: cognome
+        description: "Cognome del cliente."
+        data_type: varchar
+      - name: email
+        description: "Indirizzo email del cliente."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: numero_ordini_totali
+        description: "Numero totale di ordini distinti effettuati dal cliente."
+        data_type: bigint
+      - name: spesa_totale_cliente
+        description: "Spesa complessiva accumulata dal cliente."
+        data_type: double
+      - name: data_primo_ordine
+        description: "Data del primo ordine effettuato."
+        data_type: date
+      - name: data_ultimo_ordine
+        description: "Data dell'ultimo ordine effettuato."
+        data_type: date
+      - name: segmento_cliente
+        description: "Segmentazione commerciale derivata da ordini e spesa totale."
+        data_type: varchar
+        tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - "Non attivo"
+                  - "VIP"
+                  - "Fedele"
+                  - "Nuovo / Singolo Acquisto"
 
   - name: dim_prodotti
-    description: "Tabella dimensionale dei prodotti con categorie associate."
+    description: "Tabella dimensionale dei prodotti con informazioni denormalizzate di categoria."
+    config:
+      contract:
+        enforced: true
     columns:
       - name: id_prodotto
         description: "Chiave primaria della dimensione prodotti."
+        data_type: bigint
+        constraints:
+          - type: not_null
+          - type: unique
         tests:
           - unique
           - not_null
+      - name: nome_prodotto
+        description: "Nome del prodotto."
+        data_type: varchar
+      - name: prezzo
+        description: "Prezzo di listino del prodotto."
+        data_type: double
+      - name: categoria
+        description: "Categoria del prodotto proveniente dallo staging."
+        data_type: varchar
+      - name: nome_categoria
+        description: "Nome categoria associato tramite join."
+        data_type: varchar
+      - name: descrizione
+        description: "Descrizione della categoria."
+        data_type: varchar
 
   - name: fct_ordini
-    description: "Tabella dei fatti transazionale degli ordini e-commerce."
+    description: "Tabella dei fatti transazionale a livello di riga ordine."
+    config:
+      contract:
+        enforced: true
     columns:
       - name: id_dettaglio
         description: "Chiave primaria della tabella dei fatti."
+        data_type: bigint
+        constraints:
+          - type: not_null
+          - type: unique
         tests:
           - unique
           - not_null
-
+      - name: id_ordine
+        description: "Identificativo dell'ordine."
+        data_type: bigint
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
       - name: id_cliente
         description: "Chiave esterna verso dim_clienti."
+        data_type: bigint
+        constraints:
+          - type: not_null
         tests:
           - not_null
           - relationships:
               arguments:
                 to: ref('dim_clienti')
                 field: id_cliente
-
       - name: id_prodotto
         description: "Chiave esterna verso dim_prodotti."
+        data_type: bigint
+        constraints:
+          - type: not_null
         tests:
           - not_null
           - relationships:
               arguments:
                 to: ref('dim_prodotti')
                 field: id_prodotto
+      - name: data_ordine
+        description: "Data dell'ordine."
+        data_type: date
+      - name: stato_ordine
+        description: "Stato dell'ordine."
+        data_type: varchar
+      - name: quantita
+        description: "Quantità acquistata nella riga ordine."
+        data_type: bigint
+      - name: prezzo_unitario
+        description: "Prezzo unitario nella riga ordine."
+        data_type: double
+      - name: importo_totale_riga
+        description: "Totale calcolato della riga (quantita * prezzo_unitario)."
+        data_type: double

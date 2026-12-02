@@ -22,8 +22,8 @@ SELECT
     -- Metriche di performance del cliente
     numero_ordini_totali,
     spesa_totale_cliente,
-    data_primo_ordine,
-    data_ultimo_ordine,
+    cast(data_primo_ordine as date) as data_primo_ordine,
+    cast(data_ultimo_ordine as date) as data_ultimo_ordine,
     
     -- Esempio di logica di business / Segmentazione cliente
     CASE 
