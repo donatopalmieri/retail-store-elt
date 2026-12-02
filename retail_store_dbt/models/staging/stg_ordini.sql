@@ -3,8 +3,8 @@
 SELECT 
   id_ordine,
   id_cliente,
-  data_ordine,
+  cast(data_ordine as timestamp) as data_ordine,
   stato_ordine,
   metodo_pagamento,
-  totale_ordine
+  cast(totale_ordine as decimal(12,2)) as totale_ordine
 FROM {{ source('staging_raw', 'raw_ordini') }}

@@ -3,39 +3,61 @@ version: 2
 models:
   - name: stg_clienti
     description: "Vista di staging per i clienti e-commerce."
+    config:
+      materialized: view
+      contract:
+        enforced: true
     columns:
       - name: id_cliente
         description: "Chiave primaria del cliente."
+        data_type: bigint
+        constraints:
+          - type: not_null
+          - type: unique
         tests:
           - unique
           - not_null
       - name: email
         description: "Informazioni relative alla mail del cliente"
+        data_type: varchar
+        constraints:
+          - type: not_null
         tests:
           - not_null
-
-      - name: Nome
+      - name: nome
         description: "Nome del cliente"
-
-      - name: Cognome
+        data_type: varchar
+      - name: cognome
         description: "Cognome del cliente"
-
+        data_type: varchar
       - name: citta
         description: "Città del cliente"
-
+        data_type: varchar
       - name: data_registrazione
         description: "Data registrazione del cliente"
+        data_type: date
 
   - name: stg_ordini
     description: "Vista di staging per gli ordini."
+    config:
+      materialized: view
+      contract:
+        enforced: true
     columns:
       - name: id_ordine
         description: "identificativo dell'ordine"
+        data_type: bigint
+        constraints:
+          - type: not_null
+          - type: unique
         tests:
           - unique
           - not_null
       - name: id_cliente
         description: "riferimento all'anagrafica clienti"
+        data_type: bigint
+        constraints:
+          - type: not_null
         tests:
           - not_null
           - relationships:
@@ -44,27 +66,55 @@ models:
                 field: id_cliente
       - name: data_ordine
         description: "timestamp dell'acquisto"
-
+        data_type: timestamp
       - name: stato_ordine
         description: "Consegnato, Spedito, In Lavorazione, Annullato"
-
+        data_type: varchar
+        tests:
+          - accepted_values:
+              values:
+                - "Consegnato"
+                - "Spedito"
+                - "In Lavorazione"
+                - "Annullato"
       - name: metodo_pagamento
-        description: "Carta di Credito, PayPal, Bonifico, Satispay"         
-
+        description: "Carta di Credito, PayPal, Bonifico, Satispay"
+        data_type: varchar
+        tests:
+          - accepted_values:
+              values:
+                - "Carta di Credito"
+                - "PayPal"
+                - "Bonifico"
+                - "Satispay"
       - name: totale_ordine
-        description: "somma dei subtotali dei singoli prodotti nell'ordine" 
+        description: "somma dei subtotali dei singoli prodotti nell'ordine"
+        data_type: numeric(12, 2)
 
   - name: stg_categorie
     description: "Vista di staging contenenti le categorie dei prodotti."
+    config:
+      materialized: view
+      contract:
+        enforced: true
     columns:
       - name: id_categoria
         description: "Identificativo univoco della categoria"
-        
+        data_type: bigint
+        constraints:
+          - type: not_null
+          - type: unique
+        tests:
+          - unique
+          - not_null
       - name: nome_categoria
         description: "nome principale (es. Elettronica, Audio & Video, Smart Home)"
-
+        data_type: varchar
+        tests:
+          - not_null
       - name: descrizione
-        description: "breve descrizione"   
-
+        description: "breve descrizione"
+        data_type: varchar
       - name: id_categoria_padre
         description: "per gestire gerarchie (es. Audio & Video appartiene alla categoria padre Elettronica)"
+        data_type: double

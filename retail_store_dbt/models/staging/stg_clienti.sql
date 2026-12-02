@@ -6,5 +6,5 @@ SELECT
     cognome,
     email,
     citta,
-    data_registrazione
+    cast(data_registrazione as date) as data_registrazione
 FROM {{ source('staging_raw', 'raw_clienti') }}
